@@ -19,7 +19,7 @@ jobs:
       - name: Check balance and write unsigned deploy JSON
         working-directory: chain
         run: |
-          cat > /tmp/prep.mjs <<'JS'
+          cat > prep.mjs <<'JS'
           import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
           import { getContractAddress, formatEther } from 'viem';
           const from = '0xdc3bdad49c0e6ce1e20bae96dfe95a5c1b14f27f';
@@ -75,7 +75,7 @@ jobs:
           console.log(lines);
           if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines+'\n');
           JS
-          node /tmp/prep.mjs
+          node prep.mjs
       - name: Commit unsigned deploy JSON
         run: |
           git config user.name 'github-actions[bot]'
