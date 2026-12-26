@@ -11,8 +11,8 @@ Hard rules: **testnet only, no mainnet. Never paste a private key or seed phrase
 4. Copy only the public address (`0x...`). The private key stays in the wallet; for the CLI deploy below you export it locally only (step 3.3).
 
 ## 2. Faucet (exact)
-1. Open https://testnet.bnbchain.org/faucet-smart
-2. Paste the throwaway public address, complete the captcha, request tBNB (0.1 tBNB/day class limits apply).
+UPDATE 26 Dec 2026: the official BNB faucet now requires at least 0.002 BNB on mainnet, so DoN must NOT pay/buy mainnet BNB for this. Use a free no-mainnet-balance alternative instead (verified live 26 Dec 2026): 1. **thirdweb (first choice):** https://thirdweb.com/binance-testnet — BNB Smart Chain Testnet faucet, 0.01 tBNB/day, connect the throwaway wallet (chain 97). No mainnet-balance requirement was stated on the page. 2. **Zalalena (backup, no login):** https://faucet.zalalena.com/bsc — page states "No login - No balance required", claim 0.0005 tBNB, paste only the public throwaway address and complete the captcha. Small amount; repeat within its limits if needed. Do NOT use these for DoN (they also gate on mainnet funds, verified 26 Dec 2026): QuickNode https://faucet.quicknode.com/binance-smart-chain (requires a small mainnet balance) and Chainstack https://faucet.chainstack.com/bnb-testnet-faucet (requires 0.08 ETH on Ethereum mainnet, wallet history and an API key). Tatum also requires 0.001 BNB mainnet. Never enter a private key or seed phrase on any faucet site.
+2. Claim to the throwaway public address only; confirm chain 97 / tBNB in the wallet before connecting or signing anything.
 3. Wait ~1 minute, then check the address at https://testnet.bscscan.com — balance should show tBNB. No tBNB = deploy script refuses to run.
 
 ## 3. Compile + deploy + sign (exact)
