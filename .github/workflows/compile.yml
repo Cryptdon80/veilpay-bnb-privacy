@@ -1,0 +1,16 @@
+name: Compile VeilPayProof (Hardhat, Zama, BSC testnet 97)
+on:
+  workflow_dispatch:
+  push:
+    paths: ["chain/**", ".github/workflows/compile.yml"]
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: chain } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund
+      - run: npx hardhat compile
+      - run: ls -R artifacts/contracts
