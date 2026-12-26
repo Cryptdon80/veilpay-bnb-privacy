@@ -3,103 +3,41 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>VeilPay testnet proof</title>
+<title>VeilPay — deployed on BSC testnet</title>
+<meta property="og:title" content="VeilPay — deployed on BSC testnet (chain 97)">
+<meta property="og:image" content="assets/cover.png">
 <style>
-body{font-family:system-ui;background:#0b0f1a;color:#e7ecff;max-width:760px;margin:40px auto;padding:0 20px;line-height:1.55}
+body{font-family:system-ui;background:#0b0f1a;color:#e7ecff;max-width:820px;margin:40px auto;padding:0 20px;line-height:1.55}
 a{color:#7dd3fc}code{word-break:break-all}button{background:#f0b90b;color:#111;border:0;padding:12px 18px;border-radius:10px;font-weight:700;cursor:pointer;margin:6px 6px 6px 0}
 pre{white-space:pre-wrap;background:#131a2e;padding:16px;border-radius:12px;word-break:break-word}
 .card{background:#131a2e;border:1px solid #263257;border-radius:14px;padding:18px;margin:18px 0}
+img.cover{width:100%;border-radius:14px}video{width:100%;border-radius:14px;background:#000}
 </style>
 </head>
 <body>
-<h1>VeilPay — BSC testnet (chain 97)</h1>
-<p>Read-only proof page for <code>VeilPayProof</code>. No private key is ever asked for, stored, or sent by this page. Signing happens only inside MetaMask.</p>
+<img class="cover" src="assets/cover.png" alt="VeilPay cover">
+<h1>VeilPay — deployed on BSC testnet (chain 97)</h1>
+<p>Prove an invoice was paid without handing over the whole deal. <code>VeilPayProof</code> is live on BNB Smart Chain testnet.</p>
 <div class="card">
-<h2>Unsigned deployment prepared — 26 Dec 2026</h2>
-<p>Deployer (DoN throwaway burner, public address only):<br><code>0xdc3bdad49c0e6ce1e20bae96dfe95a5c1b14f27f</code></p>
-<p id="prep">Loading <code>chain/unsigned-deploy.json</code>…</p>
-<p>Unsigned transaction: <a href="chain/unsigned-deploy.json">chain/unsigned-deploy.json</a> · Contract source: <a href="https://github.com/Cryptdon80/veilpay-bnb-privacy/blob/main/chain/contracts/VeilPayProof.sol">VeilPayProof.sol</a></p>
+<h2>Deployment — 26 Dec 2026 · success</h2>
+<p>Contract:<br><code>0xa56c3230930bad9f71514bc25bdcf1a934e03282</code><br><a href="https://testnet.bscscan.com/address/0xa56c3230930bad9f71514bc25bdcf1a934e03282">View contract on BscScan testnet</a></p>
+<p>Transaction:<br><code>0xd5739a457193d77391cbbb962a4f37d4a96084c96ebe507213717b6b4f2c975d</code><br><a href="https://testnet.bscscan.com/tx/0xd5739a457193d77391cbbb962a4f37d4a96084c96ebe507213717b6b4f2c975d">View transaction on BscScan testnet</a></p>
+<p>Deployer: <code>0xdc3bdad49c0e6ce1e20bae96dfe95a5c1b14f27f</code> · Deployment record: <a href="chain/deployment.json">chain/deployment.json</a> · Source: <a href="https://github.com/Cryptdon80/veilpay-bnb-privacy/blob/main/chain/contracts/VeilPayProof.sol">VeilPayProof.sol</a> · X: <a href="https://x.com/Altjayy_">@Altjayy_</a></p>
 </div>
+<button id="verify">Verify deployment via RPC (chain 97)</button>
 <button id="test">Run read-only test</button>
-<button id="balance">Check deployer tBNB balance</button>
-<button id="deploy">Deploy VeilPayProof with MetaMask (chain 97)</button>
 <pre id="out">Not run yet.</pre>
-<p>Before confirming in MetaMask check: network = BNB Smart Chain Testnet (97), account = the deployer address above, value = 0 tBNB, and this is a contract deployment (no recipient). Never use mainnet funds and never enter a private key or seed phrase anywhere.</p>
-<p>After deployment, verify on <a href="https://testnet.bscscan.com/">BscScan testnet</a> using the transaction hash and contract address shown above, then record both in the HackQuest draft and this page.</p>
+<h2>Demo video</h2>
+<video controls preload="metadata" poster="assets/cover.png" src="demo/veilpay-demo.mp4"></video>
+<p><a href="demo/veilpay-demo.mp4">Download demo video (MP4)</a> · <a href="assets/logo.png">Logo</a> · <a href="assets/cover.png">Cover</a> · <a href="https://www.hackquest.io/projects/VeilPay-jhhtuh">HackQuest project</a></p>
 <script>
 const RPCS=['https://bsc-testnet-rpc.publicnode.com','https://bsc-testnet.public.blastapi.io','https://data-seed-prebsc-1-s1.bnbchain.org:8545','https://data-seed-prebsc-2-s1.bnbchain.org:8545'];
-const DEPLOYER='0xdc3bdad49c0e6ce1e20bae96dfe95a5c1b14f27f';
+const CONTRACT='0xa56c3230930bad9f71514bc25bdcf1a934e03282';
+const TX='0xd5739a457193d77391cbbb962a4f37d4a96084c96ebe507213717b6b4f2c975d';
 const out=document.getElementById('out');
-async function rpc(method,params){
-  let last;
-  for(const url of RPCS){
-    try{
-      const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
-      const j=await r.json();
-      if(j.result!==undefined)return{url,result:j.result};
-      last=new Error(JSON.stringify(j.error));
-    }catch(e){last=e;}
-  }
-  throw last;
-}
-function fmt(wei){const s=wei.toString().padStart(19,'0');const whole=s.slice(0,-18);const frac=s.slice(-18).replace(/0+$/,'');return frac?whole+'.'+frac:whole;}
-async function loadPrep(){
-  const r=await fetch('chain/unsigned-deploy.json?ts='+Date.now());
-  if(!r.ok)throw new Error('unsigned-deploy.json not published yet (HTTP '+r.status+')');
-  return r.json();
-}
-loadPrep().then(p=>{
-  document.getElementById('prep').innerHTML='Prepared '+p.preparedAt+'<br>Balance at preparation: <b>'+p.balanceTBNB+' tBNB</b> · nonce '+p.nonce+' · gas estimate '+p.gasEstimate+' · estimated cost '+p.estimatedCostTBNB+' tBNB<br>Predicted contract address (if nonce is unchanged):<br><code>'+p.predictedContractAddress+'</code>';
-}).catch(e=>{document.getElementById('prep').textContent='Unsigned deploy not loaded: '+e.message;});
-document.getElementById('test').onclick=async()=>{
-  out.textContent='Checking chain 97 RPCs…';
-  for(const url of RPCS){
-    try{
-      const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_chainId',params:[]})});
-      const j=await r.json();
-      if(parseInt(j.result,16)===97){out.textContent='PASS — '+url+' returned chainId 97 (0x61).';return;}
-    }catch(e){}
-  }
-  out.textContent='FAIL — no RPC returned chainId 97.';
-};
-document.getElementById('balance').onclick=async()=>{
-  out.textContent='Checking balance…';
-  try{
-    const chain=await rpc('eth_chainId',[]);
-    if(parseInt(chain.result,16)!==97)throw new Error('RPC is not chain 97');
-    const bal=await rpc('eth_getBalance',[DEPLOYER,'latest']);
-    const nonce=await rpc('eth_getTransactionCount',[DEPLOYER,'latest']);
-    out.textContent='Deployer: '+DEPLOYER+'\nBalance: '+fmt(BigInt(bal.result))+' tBNB\nNonce: '+parseInt(nonce.result,16)+'\nRPC: '+bal.url;
-  }catch(e){out.textContent='Balance check failed: '+e.message;}
-};
-document.getElementById('deploy').onclick=async()=>{
-  try{
-    if(!window.ethereum)throw new Error('MetaMask not found in this browser. Install/open MetaMask, import only the throwaway burner there, and retry. Never paste a private key into a website.');
-    const p=await loadPrep();
-    if(p.chainId!==97||p.from.toLowerCase()!==DEPLOYER)throw new Error('Unsigned deploy file does not match chain 97 / expected deployer. Stop.');
-    const accounts=await window.ethereum.request({method:'eth_requestAccounts'});
-    if(!accounts[0]||accounts[0].toLowerCase()!==DEPLOYER)throw new Error('Selected MetaMask account is not the deployer '+DEPLOYER+'. Switch account and retry.');
-    try{await window.ethereum.request({method:'wallet_switchEthereumChain',params:[{chainId:'0x61'}]});}
-    catch(e){
-      if(e.code!==4902)throw e;
-      await window.ethereum.request({method:'wallet_addEthereumChain',params:[{chainId:'0x61',chainName:'BNB Smart Chain Testnet',nativeCurrency:{name:'tBNB',symbol:'tBNB',decimals:18},rpcUrls:['https://bsc-testnet-rpc.publicnode.com'],blockExplorerUrls:['https://testnet.bscscan.com']}]});
-    }
-    const chainId=await window.ethereum.request({method:'eth_chainId'});
-    if(chainId!=='0x61')throw new Error('MetaMask is not on chain 97. Stop — do not deploy on mainnet.');
-    out.textContent='Check MetaMask carefully, then confirm the contract deployment (value 0 tBNB)…';
-    const tx=await window.ethereum.request({method:'eth_sendTransaction',params:[{from:DEPLOYER,data:p.data,value:'0x0',gas:p.gas}]});
-    out.textContent='Transaction sent: '+tx+'\nWaiting for receipt…\nBscScan: https://testnet.bscscan.com/tx/'+tx;
-    for(let i=0;i<60;i++){
-      await new Promise(r=>setTimeout(r,3000));
-      const rec=await rpc('eth_getTransactionReceipt',[tx]);
-      if(rec.result){
-        out.textContent='Deployed VeilPayProof\nContract: '+rec.result.contractAddress+'\nTransaction: '+tx+'\nStatus: '+(rec.result.status==='0x1'?'success':'FAILED')+'\nBscScan contract: https://testnet.bscscan.com/address/'+rec.result.contractAddress+'\nBscScan tx: https://testnet.bscscan.com/tx/'+tx;
-        return;
-      }
-    }
-    out.textContent+='\nReceipt not seen yet — check BscScan before retrying. Do not send a second deployment blindly.';
-  }catch(e){out.textContent='Deploy stopped: '+(e.message||e);}
-};
+async function rpc(method,params){let last;for(const url of RPCS){try{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});const j=await r.json();if(j.result!==undefined)return{url,result:j.result};last=new Error(JSON.stringify(j.error));}catch(e){last=e;}}throw last;}
+document.getElementById('verify').onclick=async()=>{out.textContent='Verifying on chain 97…';try{const chain=await rpc('eth_chainId',[]);if(parseInt(chain.result,16)!==97)throw new Error('not chain 97');const rec=await rpc('eth_getTransactionReceipt',[TX]);if(!rec.result)throw new Error('receipt not found');const code=await rpc('eth_getCode',[CONTRACT,'latest']);const ok=rec.result.status==='0x1'&&rec.result.contractAddress.toLowerCase()===CONTRACT&&code.result.length>4;out.textContent=(ok?'PASS — deployment verified via RPC':'FAIL — mismatch')+'\nChain: 97\nStatus: '+(rec.result.status==='0x1'?'success':'failed')+'\nContract: '+rec.result.contractAddress+'\nBlock: '+parseInt(rec.result.blockNumber,16)+'\nGas used: '+parseInt(rec.result.gasUsed,16)+'\nRuntime code bytes: '+((code.result.length-2)/2)+'\nRPC: '+rec.url;}catch(e){out.textContent='Verification failed: '+e.message;}};
+document.getElementById('test').onclick=async()=>{out.textContent='Checking chain 97 RPCs…';for(const url of RPCS){try{const r=await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method:'eth_chainId',params:[]})});const j=await r.json();if(parseInt(j.result,16)===97){out.textContent='PASS — '+url+' returned chainId 97 (0x61).';return;}}catch(e){}}out.textContent='FAIL — no RPC returned chainId 97.';};
 </script>
 </body>
 </html>
