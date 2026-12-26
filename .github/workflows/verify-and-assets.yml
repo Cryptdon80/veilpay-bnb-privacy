@@ -1,0 +1,93 @@
+name: verify-and-assets
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify deployment and generate logo cover demo video
+        run: |
+          python3 -m pip install --quiet pillow
+          cat > /tmp/make.py <<'PY'
+          import json, urllib.request, os, textwrap
+          from PIL import Image, ImageDraw, ImageFont
+          CONTRACT='0xa56c3230930bad9f71514bc25bdcf1a934e03282'
+          TX='0xd5739a457193d77391cbbb962a4f37d4a96084c96ebe507213717b6b4f2c975d'
+          RPCS=['https://bsc-testnet-rpc.publicnode.com','https://data-seed-prebsc-1-s1.bnbchain.org:8545','https://bsc-testnet.drpc.org']
+          def rpc(method,params):
+              last=None
+              for url in RPCS:
+                  try:
+                      req=urllib.request.Request(url,data=json.dumps({'jsonrpc':'2.0','id':1,'method':method,'params':params}).encode(),headers={'content-type':'application/json'})
+                      j=json.load(urllib.request.urlopen(req,timeout=20))
+                      if 'result' in j: return url,j['result']
+                      last=Exception(str(j.get('error')))
+                  except Exception as e: last=e
+              raise last
+          url,chain=rpc('eth_chainId',[])
+          assert int(chain,16)==97, chain
+          _,rec=rpc('eth_getTransactionReceipt',[TX])
+          assert rec and rec['status']=='0x1', rec
+          assert rec['contractAddress'].lower()==CONTRACT, rec
+          _,code=rpc('eth_getCode',[CONTRACT,'latest'])
+          assert len(code)>4, code
+          _,bal=rpc('eth_getBalance',[rec['from'],'latest'])
+          dep={'contract':'VeilPayProof','chainId':97,'network':'BNB Smart Chain Testnet','contractAddress':CONTRACT,'txHash':TX,'status':'success','blockNumber':int(rec['blockNumber'],16),'from':rec['from'],'gasUsed':int(rec['gasUsed'],16),'runtimeCodeBytes':(len(code)-2)//2,'deployerBalanceWeiAfter':str(int(bal,16)),'rpcUsed':url,'bscscanContract':'https://testnet.bscscan.com/address/'+CONTRACT,'bscscanTx':'https://testnet.bscscan.com/tx/'+TX,'verifiedAt':'2026-12-26'}
+          os.makedirs('chain',exist_ok=True); os.makedirs('assets',exist_ok=True); os.makedirs('demo',exist_ok=True)
+          open('chain/deployment.json','w').write(json.dumps(dep,indent=2)+'\n')
+          print(json.dumps(dep,indent=2))
+          BG=(11,15,26); GOLD=(240,185,11); FG=(231,236,255); MUT=(148,163,199); CARD=(19,26,46)
+          def font(s,bold=True):
+              p='/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf' if bold else '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'
+              return ImageFont.truetype(p,s)
+          def shield(d,cx,cy,r):
+              d.polygon([(cx,cy-r),(cx+r*0.8,cy-r*0.55),(cx+r*0.8,cy+r*0.25),(cx,cy+r),(cx-r*0.8,cy+r*0.25),(cx-r*0.8,cy-r*0.55)],fill=GOLD)
+              d.polygon([(cx,cy-r*0.72),(cx+r*0.55,cy-r*0.4),(cx+r*0.55,cy+r*0.18),(cx,cy+r*0.72),(cx-r*0.55,cy+r*0.18),(cx-r*0.55,cy-r*0.4)],fill=BG)
+              d.text((cx,cy), 'V', font=font(int(r*0.9)), fill=GOLD, anchor='mm')
+          # logo 512
+          im=Image.new('RGB',(512,512),BG); d=ImageDraw.Draw(im); shield(d,256,205,120)
+          d.text((256,395),'VeilPay',font=font(64),fill=FG,anchor='mm')
+          im.save('assets/logo.png')
+          # cover 1200x630
+          im=Image.new('RGB',(1200,630),BG); d=ImageDraw.Draw(im); shield(d,180,250,105)
+          d.text((340,150),'VeilPay',font=font(96),fill=FG)
+          d.text((343,265),'Prove an invoice was paid',font=font(42,False),fill=MUT)
+          d.text((343,320),'without handing over the whole deal.',font=font(42,False),fill=MUT)
+          d.rounded_rectangle([343,405,1020,475],18,fill=CARD)
+          d.text((370,440),'Live on BSC testnet · chain 97',font=font(34),fill=GOLD,anchor='lm')
+          d.text((60,565),CONTRACT,font=font(26,False),fill=MUT)
+          im.save('assets/cover.png')
+          slides=[
+           ('VeilPay','Prove an invoice was paid without handing over the whole deal.'),
+           ('The problem','Lenders and auditors need payment proof. Sharing the full invoice leaks amounts, counterparties and terms.'),
+           ('1 · Commit','The payer commits to a private invoice with a secret salt. Only the commitment hash is shared.'),
+           ('2 · Pay & record','Payment is recorded against the commitment in VeilPayProof on BNB Smart Chain testnet.'),
+           ('3 · Selective disclosure','A verifier checks the disclosure packet and the on-chain record — without seeing the whole deal.'),
+           ('Deployed · chain 97','Contract '+CONTRACT),
+           ('Transaction confirmed','Tx '+TX+'  ·  Status: success'),
+           ('Try VeilPay','cryptdon80.github.io/veilpay-bnb-privacy/testnet.html   ·   github.com/Cryptdon80/veilpay-bnb-privacy   ·   @Altjayy_'),
+          ]
+          for i,(t,b) in enumerate(slides):
+              im=Image.new('RGB',(1280,720),BG); d=ImageDraw.Draw(im); shield(d,105,105,55)
+              d.text((190,78),t,font=font(58),fill=FG)
+              y=240
+              for line in textwrap.wrap(b,52):
+                  d.text((90,y),line,font=font(38,False),fill=MUT); y+=58
+              d.text((90,640),f'VeilPay demo · {i+1}/{len(slides)} · BSC testnet',font=font(26,False),fill=GOLD)
+              im.save(f'/tmp/slide{i}.png')
+          PY
+          python3 /tmp/make.py
+          printf "file '/tmp/slide0.png'\nduration 4\nfile '/tmp/slide1.png'\nduration 5\nfile '/tmp/slide2.png'\nduration 5\nfile '/tmp/slide3.png'\nduration 5\nfile '/tmp/slide4.png'\nduration 5\nfile '/tmp/slide5.png'\nduration 5\nfile '/tmp/slide6.png'\nduration 5\nfile '/tmp/slide7.png'\nduration 5\nfile '/tmp/slide7.png'\n" > /tmp/list.txt
+          ffmpeg -y -f concat -safe 0 -i /tmp/list.txt -vf "fps=30,format=yuv420p" -c:v libx264 -movflags +faststart demo/veilpay-demo.mp4
+          ls -lh assets demo chain/deployment.json
+          cat chain/deployment.json >> $GITHUB_STEP_SUMMARY
+      - name: Commit verified deployment and assets
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add chain/deployment.json assets/logo.png assets/cover.png demo/veilpay-demo.mp4
+          git diff --cached --quiet || git commit -m 'Verify VeilPayProof deployment; add logo cover demo video'
+          git push
