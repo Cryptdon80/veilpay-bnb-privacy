@@ -1,0 +1,9 @@
+{
+  "name": "veilpay-chain",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "VeilPay Zama FHE proof contract for BNB Smart Chain testnet (chainId 97). Testnet only.",
+  "scripts": { "compile": "hardhat compile", "deploy:testnet": "node scripts/deploy.mjs" },
+  "devDependencies": { "@fhevm/solidity": "^0.14.9", "hardhat": "^3.2.0", "viem": "^2.38.6" }
+}
