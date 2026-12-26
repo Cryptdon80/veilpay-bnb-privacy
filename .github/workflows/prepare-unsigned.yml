@@ -1,0 +1,85 @@
+name: prepare-unsigned-deploy
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Compile VeilPayProof
+        working-directory: chain
+        run: |
+          npm install --no-audit --no-fund
+          npx hardhat compile
+      - name: Check balance and write unsigned deploy JSON
+        working-directory: chain
+        run: |
+          cat > /tmp/prep.mjs <<'JS'
+          import { readFileSync, writeFileSync, appendFileSync } from 'node:fs';
+          import { getContractAddress, formatEther } from 'viem';
+          const from = '0xdc3bdad49c0e6ce1e20bae96dfe95a5c1b14f27f';
+          const artifact = JSON.parse(readFileSync('artifacts/contracts/VeilPayProof.sol/VeilPayProof.json','utf8'));
+          const rpcs = ['https://bsc-testnet-rpc.publicnode.com','https://data-seed-prebsc-1-s1.bnbchain.org:8545','https://bsc-testnet.drpc.org'];
+          async function rpc(method, params){
+            let last;
+            for (const url of rpcs){
+              try{
+                const r = await fetch(url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params})});
+                const j = await r.json();
+                if (j.result !== undefined) return {url, result:j.result};
+                last = new Error(JSON.stringify(j.error));
+              }catch(e){ last=e; }
+            }
+            throw last;
+          }
+          const chain = await rpc('eth_chainId',[]);
+          if (parseInt(chain.result,16) !== 97) throw new Error('not chain 97: '+chain.result);
+          const bal = await rpc('eth_getBalance',[from,'latest']);
+          const nonceR = await rpc('eth_getTransactionCount',[from,'latest']);
+          const gasPriceR = await rpc('eth_gasPrice',[]);
+          const estR = await rpc('eth_estimateGas',[{from, data: artifact.bytecode}]);
+          const balanceWei = BigInt(bal.result);
+          const nonce = parseInt(nonceR.result,16);
+          const gasEstimate = BigInt(estR.result);
+          const gas = gasEstimate * 120n / 100n;
+          const gasPrice = BigInt(gasPriceR.result);
+          const predictedAddress = getContractAddress({from, nonce: BigInt(nonce)});
+          const out = {
+            note: 'Unsigned VeilPayProof deployment for MetaMask signing. No private key is stored anywhere in this file or workflow.',
+            contract: 'VeilPayProof',
+            chainId: 97,
+            chainIdHex: '0x61',
+            from,
+            to: null,
+            value: '0x0',
+            data: artifact.bytecode,
+            gas: '0x' + gas.toString(16),
+            gasEstimate: gasEstimate.toString(),
+            gasPriceWei: gasPrice.toString(),
+            estimatedCostTBNB: formatEther(gasEstimate * gasPrice),
+            nonce,
+            predictedContractAddress: predictedAddress,
+            balanceWei: balanceWei.toString(),
+            balanceTBNB: formatEther(balanceWei),
+            rpcUsed: chain.url,
+            preparedAt: new Date().toISOString(),
+            compiler: 'solc 0.8.27, optimizer 200 runs, viaIR (chain/hardhat.config.js)'
+          };
+          writeFileSync('unsigned-deploy.json', JSON.stringify(out,null,2)+'\n');
+          const lines = ['## VeilPayProof unsigned deploy prepared','',`- Chain: 97 (BSC testnet)`,`- From (DoN burner): ${from}`,`- Balance: ${out.balanceTBNB} tBNB`,`- Nonce: ${nonce}`,`- Gas estimate: ${gasEstimate} (limit ${gas})`,`- Estimated cost: ${out.estimatedCostTBNB} tBNB`,`- Predicted contract address: ${predictedAddress}`,'','Sign with MetaMask from testnet.html. Never send a private key.'].join('\n');
+          console.log(lines);
+          if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines+'\n');
+          JS
+          node /tmp/prep.mjs
+      - name: Commit unsigned deploy JSON
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add chain/unsigned-deploy.json
+          git diff --cached --quiet || git commit -m 'Prepare unsigned VeilPayProof deploy for chain 97'
+          git push
